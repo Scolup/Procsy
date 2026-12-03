@@ -22,6 +22,7 @@ export interface LogInfo {
   stage?: string
   /** Why a request was refused or failed. */
   reason?: string
+  upstreamForbidden?: boolean
 }
 
 const infos = new WeakMap<Request, LogInfo>()
@@ -68,7 +69,15 @@ export function requestLogger(
     }
 
     c.res.headers.set('X-Procsy-Request-Id', id)
-    const reason = info.reason ? ` (${info.reason})` : ''
+    if (c.res.status === 403) {
+      c.res.headers.set(
+        'X-Procsy-Error-Source',
+        info.upstreamForbidden ? 'upstream' : 'proxy',
+      )
+    }
+    const detail =
+      info.reason ?? (info.upstreamForbidden ? 'upstream refused' : '')
+    const reason = detail ? ` (${detail})` : ''
     logger.info(
       `[${id}] ${request.method} ${where()} -> ${c.res.status}${reason} ${Date.now() - started}ms`,
     )

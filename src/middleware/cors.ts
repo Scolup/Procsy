@@ -110,7 +110,11 @@ export const corsMiddleware = (config: AppConfig): MiddlewareHandler => {
     c.res.headers.set('Access-Control-Allow-Credentials', 'true')
     c.res.headers.set(
       'Access-Control-Expose-Headers',
-      mergeTokens(upstreamExposed, ['X-Procsy-Set-Cookie']),
+      mergeTokens(upstreamExposed, [
+        'X-Procsy-Set-Cookie',
+        'X-Procsy-Request-Id',
+        'X-Procsy-Error-Source',
+      ]),
     )
     c.res.headers.set(
       'Vary',

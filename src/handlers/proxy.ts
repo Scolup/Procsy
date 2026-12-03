@@ -95,7 +95,7 @@ export function createProxyHandler(
     const target = buildTargetURL(
       requestURL,
       baseURL,
-      config.forceHTTPS ? 'https' : protocol,
+      config.forceHTTPS || config.upstreamHTTPS ? 'https' : protocol,
     )
     if (!target) {
       info.reason = 'invalid X-Procsy-Base-URL'
@@ -178,9 +178,11 @@ export function createProxyHandler(
       )
 
       info.stage = 'streaming'
+      info.upstreamForbidden = upstream.status === 403
       const responseHeaders = new Headers(upstream.headers)
       stripHopByHop(responseHeaders)
       deleteHeaders(responseHeaders, CORS_RESPONSE_HEADERS)
+      responseHeaders.delete('X-Procsy-Error-Source')
 
       const cookies = getSetCookies(upstream.headers)
       if (cookies.length > 0) {

@@ -6,6 +6,7 @@ describe('getConfig', () => {
     expect(getConfig({})).toEqual({
       defaultBaseURL: 'example.com',
       forceHTTPS: false,
+      upstreamHTTPS: false,
       allowOrigin: '*',
       spoofIP: true,
       allowBaseURLHeader: true,
@@ -21,6 +22,7 @@ describe('getConfig', () => {
     const config = getConfig({
       DEFAULT_BASE_URL: 'api.example',
       FORCE_HTTPS: 'true',
+      UPSTREAM_HTTPS: 'true',
       ALLOW_ORIGIN: 'a.example, b.example',
       SPOOF_IP: 'false',
       ALLOW_BASE_URL_HEADER: 'false',
@@ -32,6 +34,7 @@ describe('getConfig', () => {
 
     expect(config.defaultBaseURL).toBe('api.example')
     expect(config.forceHTTPS).toBe(true)
+    expect(config.upstreamHTTPS).toBe(true)
     expect(config.allowOrigin).toBe('a.example, b.example')
     expect(config.spoofIP).toBe(false)
     expect(config.allowBaseURLHeader).toBe(false)

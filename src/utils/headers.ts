@@ -34,6 +34,7 @@ export const INFRASTRUCTURE_REQUEST_HEADERS = [
   'cf-ray',
   'cf-visitor',
   'cf-ipcountry',
+  'cf-warp-tag-id',
   'cdn-loop',
   'x-forwarded-host',
   'x-forwarded-proto',

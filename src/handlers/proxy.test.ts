@@ -179,6 +179,14 @@ describe('proxy handler', () => {
     expect(seen.url).toBe('http://upstream.example/y')
   })
 
+  test('UPSTREAM_HTTPS uses HTTPS upstream without redirecting the client', async () => {
+    const response = await makeApp({ UPSTREAM_HTTPS: 'true' }).request(
+      'http://proxy.example/hello',
+    )
+    expect(response.status).toBe(200)
+    expect(seen.url).toBe('https://upstream.example/hello')
+  })
+
   test('omits X-Forwarded-For when SPOOF_IP is disabled', async () => {
     await request('/', {}, { SPOOF_IP: 'false' })
     expect(seen.headers.has('x-forwarded-for')).toBe(false)
@@ -281,6 +289,15 @@ describe('header hygiene (needed off Cloudflare)', () => {
   test('operator-populated hop-by-hop headers cannot break the request', async () => {
     await request('/', {}, { POPULATE_HEADER: '[{"Connection":"upgrade"}]' })
     expect(seen.headers.has('connection')).toBe(false)
+  })
+
+  test('drops Cloudflare headers that upstream WAFs reject', async () => {
+    await request('/', {
+      'CF-Warp-Tag-Id': '1c01d8c5-767e-42ea-a154-01aa3ea4a3a9',
+      'CF-Visitor': '{"scheme":"https"}',
+    })
+    expect(seen.headers.has('cf-warp-tag-id')).toBe(false)
+    expect(seen.headers.has('cf-visitor')).toBe(false)
   })
 
   test('only offers codings fetch can decode; identity for ranges', async () => {
@@ -589,9 +606,9 @@ describe('request log', () => {
   test('says why a request was refused or failed', async () => {
     const internal: LookupFn = async () => [{ address: '0.0.0.0', family: 4 }]
     const blocked = logged({}, internal)
-    expect((await blocked.app.request('https://proxy.example/')).status).toBe(
-      403,
-    )
+    const denied = await blocked.app.request('https://proxy.example/')
+    expect(denied.status).toBe(403)
+    expect(denied.headers.get('x-procsy-error-source')).toBe('proxy')
     expect(blocked.lines[0]).toContain(
       'blocked: upstream.example resolves to private address 0.0.0.0',
     )
@@ -614,6 +631,35 @@ describe('request log', () => {
     expect(failed.lines[0]).toContain(
       '-> 502 (fetch failed (ECONNRESET) in upstream stage)',
     )
+  })
+
+  test('labels a forwarded 403 and preserves the response body and request ID', async () => {
+    respond = () => ({
+      ...defaultResponse(),
+      status: 403,
+      statusText: 'Forbidden',
+      headers: new Headers({ 'X-Procsy-Error-Source': 'untrusted' }),
+      body: new Response('Request forbidden by the administrative rules').body,
+    })
+
+    const { app, lines } = logged()
+    const response = await app.request('https://proxy.example/', {
+      headers: { Origin: 'https://site.example' },
+    })
+    expect(response.status).toBe(403)
+    expect(await response.text()).toBe(
+      'Request forbidden by the administrative rules',
+    )
+    expect(response.headers.get('x-procsy-error-source')).toBe('upstream')
+    expect(response.headers.get('x-procsy-request-id')).toBe(
+      lines[0]!.slice(1, 9),
+    )
+    expect(lines[0]).toContain('(upstream refused)')
+    for (const header of ['X-Procsy-Error-Source', 'X-Procsy-Request-Id']) {
+      expect(response.headers.get('access-control-expose-headers')).toContain(
+        header,
+      )
+    }
   })
 
   test('does not log /health, and LOG_REQUESTS=false is silent', async () => {

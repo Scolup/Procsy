@@ -18,6 +18,9 @@ HTTP(S) proxy in TypeScript, running natively on Node.js and Bun.
   cookie session the same address is reused for every request in that session;
   without one, a random address is generated per request. Headers that would
   reveal the real caller (`X-Real-IP`, `Forwarded`, `Via`, ...) are removed.
+- **Header hygiene**: Cloudflare and reverse-proxy headers (`CF-Connecting-IP`,
+  `CF-Warp-Tag-Id`, `CF-Visitor`, `CDN-Loop`, ...) are never forwarded. Some
+  upstream WAFs answer `403` when they see them.
 - **CORS**: reflects the caller's origin and exposes proxy response headers.
 - **Configurable**: all options are environment variables (or a `.env` file).
 - **Destination override**: `X-Procsy-Base-URL` selects the upstream host.
@@ -74,6 +77,7 @@ containing credentials, a query, a fragment or whitespace are rejected with
 | ----------------------- | ------------- | ------------------------------------------------------------------ |
 | `DEFAULT_BASE_URL`      | `example.com` | Default upstream host. May be empty to require the header.         |
 | `FORCE_HTTPS`           | `false`       | Redirect HTTP requests to HTTPS and always use HTTPS upstream.     |
+| `UPSTREAM_HTTPS`        | `false`       | Always use HTTPS upstream, without redirecting HTTP clients.       |
 | `ALLOW_ORIGIN`          | `*`           | Comma-separated allowed origins, or `*` for any.                   |
 | `SPOOF_IP`              | `true`        | Set a spoofed `X-Forwarded-For` header.                            |
 | `ALLOW_BASE_URL_HEADER` | `true`        | Honour `X-Procsy-Base-URL`.                                        |
@@ -131,7 +135,10 @@ Every request is logged once its response headers are ready, e.g.
 ```
 
 The same id is returned to the caller as `X-Procsy-Request-Id`, so a failing
-request can be matched to its log line. The reason in parentheses says who
+request can be matched to its log line. For HTTP 403, `X-Procsy-Error-Source`
+is `proxy` when Procsy rejected the request and `upstream` when it forwarded
+the denial. If the headers are absent, check the edge or reverse-proxy logs
+and the deployed Procsy version. The reason in parentheses says who
 refused or failed: `blocked: host resolves to private address ...` (SSRF
 guard; a DNS filter such as Pi-hole answering `0.0.0.0` looks like this),
 `origin not allowed` (CORS), `invalid X-Procsy-Base-URL`, `timeout in ... stage`,

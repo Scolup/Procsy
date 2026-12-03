@@ -2,6 +2,7 @@ export interface AppConfig {
   readonly defaultBaseURL: string
   readonly allowBaseURLHeader: boolean
   readonly forceHTTPS: boolean
+  readonly upstreamHTTPS: boolean
   readonly spoofIP: boolean
   readonly allowOrigin: string
   readonly populateHeader: Record<string, string>
@@ -101,6 +102,7 @@ export function getConfig(env: Env): AppConfig {
     // May legitimately be empty: then callers must send X-Procsy-Base-URL.
     defaultBaseURL: env.DEFAULT_BASE_URL?.trim() ?? 'example.com',
     forceHTTPS: parseBoolean(env, 'FORCE_HTTPS', false),
+    upstreamHTTPS: parseBoolean(env, 'UPSTREAM_HTTPS', false),
     allowOrigin: read(env, 'ALLOW_ORIGIN') ?? '*',
     spoofIP: parseBoolean(env, 'SPOOF_IP', true),
     allowBaseURLHeader: parseBoolean(env, 'ALLOW_BASE_URL_HEADER', true),
